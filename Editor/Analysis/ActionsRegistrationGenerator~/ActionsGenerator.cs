@@ -207,7 +207,7 @@ public class ActionRegistrationSourceGenerator : ISourceGenerator
             var actions = new List<YarnAction>();
             foreach (var tree in compilation.SyntaxTrees)
             {
-                actions.AddRange(Analyser.GetActions(compilation, tree, output));
+                actions.AddRange(Analyser.GetActions(compilation, tree, projectPath ?? "", output));
             }
 
             if (actions.Count() == 0)

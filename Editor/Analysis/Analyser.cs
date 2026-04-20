@@ -111,7 +111,7 @@ namespace Yarn.Unity.ActionAnalyser
             {
                 foreach (var tree in trees)
                 {
-                    output.AddRange(GetActions(compilation, tree, logger));
+                    output.AddRange(GetActions(compilation, tree, SourcePath, logger));
                 }
             }
             catch (Exception e)
@@ -443,7 +443,7 @@ namespace Yarn.Unity.ActionAnalyser
             }
         }
 
-        public static IEnumerable<Action> GetActions(CSharpCompilation compilation, SyntaxTree tree, ILogger? yLogger = null)
+        public static IEnumerable<Action> GetActions(CSharpCompilation compilation, SyntaxTree tree, string sourcePath, ILogger? yLogger = null)
         {
             var logger = yLogger;
             if (logger == null)
@@ -465,10 +465,10 @@ namespace Yarn.Unity.ActionAnalyser
                 return Array.Empty<Action>();
             }
 
-            return GetAttributeActions(root, model, logger).Concat(GetRuntimeDefinedActions(root, model, logger));
+            return GetAttributeActions(root, model, sourcePath, logger).Concat(GetRuntimeDefinedActions(root, model, sourcePath, logger));
         }
 
-        private static IEnumerable<Action> GetRuntimeDefinedActions(CompilationUnitSyntax root, SemanticModel model, ILogger? logger)
+        private static IEnumerable<Action> GetRuntimeDefinedActions(CompilationUnitSyntax root, SemanticModel model, string sourcePath, ILogger? logger)
         {
             var classes = root.DescendantNodes().OfType<ClassDeclarationSyntax>();
             classes = classes.Where(c =>
@@ -587,11 +587,21 @@ namespace Yarn.Unity.ActionAnalyser
                     Declaration = declaringSyntax,
                     Description = summary,
                     Parameters = GetParams(targetSymbol, documentationXML, logger),
-                    SourceFileName = root.SyntaxTree.FilePath,
+                    SourceFileName = GetRelativePath(sourcePath, root.SyntaxTree.FilePath),
                     DeclarationType = DeclarationType.DirectRegistration,
                     ReturnDescription = ReturnDescription,
                 };
             }
+        }
+
+        private static string GetRelativePath(string parent, string path)
+        {
+            if (parent != null && path != null && path.StartsWith(parent, StringComparison.InvariantCulture))
+            {
+                return path.Substring(parent.Length).TrimStart(Path.DirectorySeparatorChar);
+            }
+
+            return path;
         }
 
         private static bool TryGetDocumentation(IMethodSymbol targetSymbol, ILogger? logger, out XElement? documentationXML, out string? summary)
@@ -681,7 +691,7 @@ namespace Yarn.Unity.ActionAnalyser
             }
         }
 
-        private static IEnumerable<Action> GetAttributeActions(CompilationUnitSyntax root, SemanticModel model, ILogger logger)
+        private static IEnumerable<Action> GetAttributeActions(CompilationUnitSyntax root, SemanticModel model, string sourcePath, ILogger logger)
         {
             var methodInfos = root
                 .DescendantNodes()
@@ -782,7 +792,7 @@ namespace Yarn.Unity.ActionAnalyser
                     AsyncType = GetAsyncType(methodSymbol),
                     SemanticModel = model,
                     Description = summary,
-                    SourceFileName = root.SyntaxTree.FilePath,
+                    SourceFileName = GetRelativePath(sourcePath, root.SyntaxTree.FilePath),
                     DeclarationType = DeclarationType.Attribute,
                     ReturnDescription = ReturnDescription,
                 };
